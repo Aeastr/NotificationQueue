@@ -11,9 +11,14 @@ let package = Package(
         .tvOS(.v16),
         .visionOS(.v1)
     ],
-    products: [.library(name: "NotificationQueue", targets: ["NotificationQueue"])],
+    products: [
+        .library(name: "NotificationQueue", targets: ["NotificationQueue"]),
+        .library(name: "NotificationQueueCloudKit", targets: ["NotificationQueueCloudKit"])
+    ],
     targets: [
         .target(name: "NotificationQueue"),
-        .testTarget(name: "NotificationQueueTests", dependencies: ["NotificationQueue"])
+        .target(name: "NotificationQueueCloudKit", dependencies: ["NotificationQueue"]),
+        .testTarget(name: "NotificationQueueTests", dependencies: ["NotificationQueue"]),
+        .testTarget(name: "NotificationQueueCloudKitTests", dependencies: ["NotificationQueueCloudKit", "NotificationQueue"])
     ]
 )

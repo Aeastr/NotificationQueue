@@ -23,6 +23,56 @@ final class NotificationCoordinatorTests: XCTestCase {
         return (scheduler, notifications, journal, clock)
     }
 
+    func testPausePersistsAcrossUpdatesAndRestartsWithoutLosingOverflow() async throws {
+        let (queue, store, journal, clock) = fixture()
+        let horizon = epoch.addingTimeInterval(400_000)
+        let batch = ReminderBatch(id: "classes", reminders: (0..<80).map { reminder($0) }, evaluatedThrough: horizon)
+        try await queue.scheduleBatch(batch)
+        XCTAssertNotNil(store.values[policy.warningID])
+        let count = store.addCount
+        store.externalCount = 64
+        store.authorizationError = AppleReminderStoreError.authorizationDenied
+        let paused = try await queue.setPaused(true)
+        XCTAssertTrue(paused.isPaused)
+        XCTAssertNil(paused.coverageEnd)
+        XCTAssertNil(paused.warningDate)
+        XCTAssertEqual(paused.batches["classes"]?.evaluatedThrough, horizon)
+        XCTAssertEqual(paused.lastOutcome?.deferredReminderIDs.count, 80)
+        XCTAssertTrue(store.values.isEmpty)
+        let restarted = NotificationCoordinator(notifications: store, journal: journal, policy: policy, now: { clock.date })
+        try await restarted.schedule(reminder(81))
+        clock.date = epoch.addingTimeInterval(3700)
+        let saved = try await restarted.refresh()
+        XCTAssertEqual(saved.reminderDiagnostics?["r0"]?.reason, .paused)
+        XCTAssertEqual(saved.batches["classes"]?.reminders.count, 79)
+        XCTAssertEqual(count, store.addCount)
+        store.externalCount = 0
+        store.authorizationError = nil
+        let resumed = try await restarted.setPaused(false, replacing: [ReminderBatch(id: "classes", reminders: [reminder(90)])])
+        XCTAssertFalse(resumed.isPaused)
+        XCTAssertEqual(Set(store.values.keys), ["r81", "r90"])
+    }
+
+    func testPauseRetriesFailedRemovalAndReadsPrePauseJournals() async throws {
+        let old = Data(#"{"batches":{},"needsReconciliation":false}"#.utf8)
+        XCTAssertFalse(try JSONDecoder().decode(ReminderJournal.self, from: old).isPaused)
+        let (queue, store, journal, _) = fixture()
+        try await queue.schedule(reminder(1))
+        store.ignoreRemovals = true
+        do {
+            try await queue.setPaused(true)
+            XCTFail("Expected a verification error")
+        } catch ReminderSchedulingError.verificationMismatch { }
+        XCTAssertTrue(journal.value.isPaused)
+        XCTAssertTrue(journal.value.needsReconciliation)
+        store.ignoreRemovals = false
+        try await queue.refresh()
+        XCTAssertFalse(journal.value.needsReconciliation)
+        XCTAssertTrue(store.values.isEmpty)
+        try await queue.setPaused(false)
+        XCTAssertEqual(store.values["r1"], reminder(1))
+    }
+
     func testGeneratedReminderIDIsReturnedAndCanBeEdited() async throws {
         let (scheduler, store, _, _) = fixture()
         let value = LocalReminder(date: epoch.addingTimeInterval(3600), title: "New", body: "")
@@ -218,6 +268,37 @@ final class NotificationCoordinatorTests: XCTestCase {
         XCTAssertNil(journal.value.batches["classes"])
     }
 
+    func testMovingReminderBetweenBatchesUsesOneJournalSnapshot() async throws {
+        let (scheduler, store, journal, _) = fixture()
+        try await scheduler.replaceBatch("inbox", with: [reminder(0), reminder(1)])
+        let initialLoads = journal.loadCount
+        let moved = reminder(0, title: "Updated")
+        let result = try await scheduler.update(
+            batches: [ReminderBatch(id: "today", reminders: [moved])],
+            removing: ["inbox"]
+        )
+
+        XCTAssertEqual(journal.loadCount, initialLoads + 1)
+        XCTAssertNil(result.batches["inbox"])
+        XCTAssertEqual(result.batches["today"]?.reminders, [moved])
+        XCTAssertNil(result.reminderDiagnostics?["r1"])
+        XCTAssertEqual(store.values, ["r0": moved])
+    }
+
+    func testReplacementReportsElapsedOccurrenceBeforeReusingID() async throws {
+        let (scheduler, store, _, clock) = fixture()
+        try await scheduler.replaceBatch("day", with: [reminder(0), reminder(1)])
+        clock.date = epoch.addingTimeInterval(3601)
+        let tomorrow = reminder(0, after: 86400)
+        let result = try await scheduler.replaceBatch("day", with: [tomorrow])
+
+        XCTAssertEqual(result.lastOutcome?.elapsedReminderIDs, ["r0"])
+        XCTAssertEqual(result.lastOutcome?.scheduledReminderIDs, ["r0"])
+        XCTAssertEqual(result.reminderDiagnostics?["r0"]?.requestedDate, tomorrow.date)
+        XCTAssertEqual(result.reminderDiagnostics?["r0"]?.state, .scheduled)
+        XCTAssertEqual(store.values, ["r0": tomorrow])
+    }
+
     func testRefillUsesPersistedOverflowAfterRestart() async throws {
         let (scheduler, notifications, journal, clock) = fixture()
         try await scheduler.update(batches: [ReminderBatch(id: "all", reminders: (0..<100).map { reminder($0) })])
@@ -285,8 +366,52 @@ final class NotificationCoordinatorTests: XCTestCase {
         do {
             try await scheduler.update(removing: ["all"])
             XCTFail("Expected verification failure")
-        } catch {}
+        } catch ReminderSchedulingError.verificationMismatch(let missing, let unexpected, let changed) {
+            XCTAssertEqual(missing, [])
+            XCTAssertEqual(unexpected, ["r0"])
+            XCTAssertEqual(changed, [])
+        }
         XCTAssertTrue(journal.value.needsReconciliation)
+    }
+
+    func testDuplicatePendingIDsStopChangesUntilSnapshotRecovers() async throws {
+        let (scheduler, store, journal, _) = fixture()
+        try await scheduler.replaceBatch("day", with: [reminder(0)])
+        store.duplicatePending = true
+        do {
+            try await scheduler.replaceBatch("day", with: [reminder(1)])
+            XCTFail("Expected invalid snapshot")
+        } catch ReminderSchedulingError.invalidStoreSnapshot {}
+        XCTAssertEqual(store.values, ["r0": reminder(0)])
+        XCTAssertTrue(journal.value.needsReconciliation)
+        XCTAssertEqual(journal.value.batches["day"]?.reminders, [reminder(1)])
+
+        store.duplicatePending = false
+        try await scheduler.refresh()
+        XCTAssertEqual(store.values, ["r1": reminder(1)])
+        XCTAssertFalse(journal.value.needsReconciliation)
+    }
+
+    func testCancellationWhileReadingPendingLeavesRequestsForRetry() async throws {
+        let (scheduler, store, journal, _) = fixture()
+        try await scheduler.replaceBatch("day", with: [reminder(0)])
+        let gate = Gate()
+        store.pendingGate = gate
+        let removal = Task { try await scheduler.removeBatch("day") }
+        await gate.waitUntilEntered()
+        removal.cancel()
+        gate.release()
+        do {
+            _ = try await removal.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {}
+        XCTAssertTrue(journal.value.needsReconciliation)
+        XCTAssertNil(journal.value.batches["day"])
+        XCTAssertEqual(store.values, ["r0": reminder(0)])
+
+        try await scheduler.refresh()
+        XCTAssertTrue(store.values.isEmpty)
+        XCTAssertFalse(journal.value.needsReconciliation)
     }
 
     func testQueueBudgetAccountsForOtherFeatures() async throws {
@@ -579,7 +704,11 @@ final class NotificationCoordinatorTests: XCTestCase {
 @MainActor private final class MemoryJournal: ReminderJournalStore {
     var value = ReminderJournal()
     var failWrites = false
-    func load() throws -> ReminderJournal { value }
+    private(set) var loadCount = 0
+    func load() throws -> ReminderJournal {
+        loadCount += 1
+        return value
+    }
     func save(_ journal: ReminderJournal) throws {
         if failWrites { throw CocoaError(.fileWriteUnknown) }
         value = journal
@@ -595,6 +724,8 @@ final class NotificationCoordinatorTests: XCTestCase {
     var ignoreRemovals = false
     var addCount = 0
     var gate: Gate?
+    var pendingGate: Gate?
+    var duplicatePending = false
     var authorizationError: Error?
     var readError: Error?
     var removalError: Error?
@@ -603,9 +734,15 @@ final class NotificationCoordinatorTests: XCTestCase {
         if let authorizationError { throw authorizationError }
     }
     func pending() async throws -> [LocalReminder] {
+        if let pendingGate {
+            self.pendingGate = nil
+            await pendingGate.enter()
+        }
         if let readError { throw readError }
         values = values.filter { $0.value.date > clock.date }
-        return Array(values.values)
+        var snapshot = Array(values.values)
+        if duplicatePending, let first = snapshot.first { snapshot.append(first) }
+        return snapshot
     }
     func otherPendingCount() async -> Int { externalCount }
     func add(_ reminder: LocalReminder) async throws {

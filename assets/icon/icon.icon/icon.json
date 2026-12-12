@@ -1,0 +1,254 @@
+{
+  "features" : [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill" : "system-light",
+  "groups" : [
+    {
+      "blur-material" : 0.5,
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-srgb:0.08235,0.08235,0.08235,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "gray:0.00000,1.00000"
+              }
+            }
+          ],
+          "glass" : false,
+          "image-name" : "clock.svg",
+          "name" : "Time",
+          "position" : {
+            "scale" : 1.03,
+            "translation-in-points" : [
+              -208,
+              -118
+            ]
+          }
+        },
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-srgb:0.08235,0.08235,0.08235,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "gray:0.00000,1.00000"
+              }
+            }
+          ],
+          "glass" : false,
+          "image-name" : "message.svg",
+          "name" : "Message",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              127,
+              -118
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Details",
+      "refractivity" : {
+        "depth" : 0.06,
+        "enabled" : true,
+        "strength" : 0.08
+      },
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    },
+    {
+      "blur-material" : 0.4,
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-srgb:0.94902,0.94902,0.94902,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "gray:1.00000,1.00000"
+              }
+            }
+          ],
+          "glass" : true,
+          "image-name" : "banner.svg",
+          "name" : "Banner",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -118
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Next reminder",
+      "refractivity" : {
+        "depth" : 0.12,
+        "enabled" : true,
+        "strength" : 0.12
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.69
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.25
+      }
+    },
+    {
+      "blur-material" : 0.4,
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-srgb:0.31765,0.31765,0.31765,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-srgb:0.71373,0.71373,0.71373,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "gray:1.00000,0.50000"
+              }
+            }
+          ],
+          "glass" : true,
+          "image-name" : "banner.svg",
+          "name" : "Banner",
+          "position" : {
+            "scale" : 0.855,
+            "translation-in-points" : [
+              0,
+              28
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Waiting",
+      "refractivity" : {
+        "depth" : 0.12,
+        "enabled" : true,
+        "strength" : 0.12
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.68
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    },
+    {
+      "blur-material" : 0.02,
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-srgb:0.52941,0.52941,0.52941,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-srgb:0.49412,0.49412,0.49412,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "gray:1.00000,0.36000"
+              }
+            }
+          ],
+          "glass" : true,
+          "image-name" : "banner.svg",
+          "name" : "Banner",
+          "position" : {
+            "scale" : 0.71,
+            "translation-in-points" : [
+              0,
+              171
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Later",
+      "refractivity" : {
+        "depth" : 0.06,
+        "enabled" : true,
+        "strength" : 0.08
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.54
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.36
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

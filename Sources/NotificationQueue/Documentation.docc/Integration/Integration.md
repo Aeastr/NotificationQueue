@@ -16,6 +16,7 @@ Your app supplies notification permission, current reminder data, and time to ex
 
 - <doc:SwiftUIQuickStart>
 - <doc:AppIntegration>
+- <doc:DeviceSelection>
 - ``NotificationQueue/FileReminderJournal``
 
 ### Apple Platforms
