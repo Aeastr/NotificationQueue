@@ -4,6 +4,21 @@
   <p><img src="https://img.shields.io/badge/iOS%20%2F%20iPadOS-16%2B-000000?logo=apple" alt="iOS / iPadOS 16+"> <img src="https://img.shields.io/badge/macOS-13%2B-000000?logo=apple" alt="macOS 13+"> <img src="https://img.shields.io/badge/Mac%20Catalyst-16%2B-000000?logo=apple" alt="Mac Catalyst 16+"> <img src="https://img.shields.io/badge/watchOS-9%2B-000000?logo=apple" alt="watchOS 9+"> <img src="https://img.shields.io/badge/tvOS-16%2B-000000?logo=apple" alt="tvOS 16+"> <img src="https://img.shields.io/badge/visionOS-1%2B-000000?logo=apple" alt="visionOS 1+"> <img src="https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&amp;logoColor=white" alt="Swift 5.10+"></p>
 </div>
 
+## Installation
+
+Add NotificationQueue with Swift Package Manager and link the `NotificationQueue` product to your app target.
+
+```swift
+.package(url: "https://github.com/Aeastr/NotificationQueue.git", from: "1.0.0")
+```
+
+To try changes from all published branches together, choose **Branch** and enter `dev` in Xcode, or use this dependency in `Package.swift`.
+
+```swift
+.package(url: "https://github.com/Aeastr/NotificationQueue.git", branch: "dev")
+```
+
+Update the package in Xcode or run `swift package update NotificationQueue` to pick up the latest [development changes](CONTRIBUTING.md#testing-with-dev).
 
 ## How it works
 
@@ -19,7 +34,7 @@ Pending requests are verified before a refill is recorded as successful. That ve
 
 ## Quick start
 
-Add NotificationQueue as a local Swift package and link the `NotificationQueue` product. This iOS SwiftUI example replaces the app's `@main` entry point: the coordinator lives in app state, the button requests permission and schedules a reminder, and returning to the app refreshes saved reminders.
+This iOS SwiftUI example replaces the app's `@main` entry point: the coordinator lives in app state, the button requests permission and schedules a reminder, and returning to the app refreshes saved reminders.
 
 ```swift
 import SwiftUI
@@ -155,6 +170,10 @@ The [DocC catalog](Sources/NotificationQueue/Documentation.docc/NotificationQueu
 - [Coverage](Sources/NotificationQueue/Documentation.docc/Coverage/Coverage.md) — queue replenishment, recovery, and warning policy.
 - [Integration](Sources/NotificationQueue/Documentation.docc/Integration/Integration.md) — app lifecycle, persistence, and Apple platforms.
 - [Customization](Sources/NotificationQueue/Documentation.docc/Customization/Customization.md) — store protocols and testing.
+
+## Contributing
+
+See the [branch and release guide](CONTRIBUTING.md) for where to start a change, how to test it and where to open a pull request.
 
 ## License
 

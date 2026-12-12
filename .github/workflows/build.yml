@@ -1,0 +1,28 @@
+name: Build and test
+
+on:
+  pull_request:
+    branches: [main, 'version/*']
+    paths:
+      - Package.swift
+      - 'Sources/**'
+      - 'Tests/**'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run package tests
+        run: swift test

@@ -1,0 +1,51 @@
+name: Sync dev
+
+on:
+  push:
+    branches-ignore: [dev]
+  # Older branches may not contain this workflow yet.
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'Aeastr/NotificationQueue' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+
+      - name: Merge published branches into dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # Start with the published dev history, or main on the first run.
+          previous=$(git rev-parse --verify --quiet refs/remotes/origin/dev || true)
+          git switch --detach "${previous:-refs/remotes/origin/main}"
+          git merge --no-edit refs/remotes/origin/main
+
+          # Scan every tip so a queued run also covers intervening pushes.
+          git for-each-ref --no-merged=HEAD --sort=refname --format='%(refname)' refs/remotes/origin/ |
+            while IFS= read -r ref; do
+              echo "Merging $ref"
+              git merge --no-edit "$ref"
+            done
+
+          # A conflict or a concurrent push must leave the published branch intact.
+          if [[ $(git rev-parse HEAD) != "$previous" ]]; then
+            git push origin HEAD:refs/heads/dev
+          fi
