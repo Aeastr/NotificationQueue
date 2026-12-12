@@ -1,0 +1,54 @@
+name: Version Snapshot
+
+on:
+  pull_request:
+    types: [closed]
+    branches: ['version/*']
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: snapshot-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.repository == 'Aeastr/NotificationQueue' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - name: Publish the merged revision as a prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          major=${GITHUB_BASE_REF#version/}
+          if [[ ! "$major" =~ ^[0-9]+$ ]]; then
+            echo "::error::Expected a version/<major> branch"
+            exit 1
+          fi
+
+          # The merge timestamp keeps the tag stable if this run is retried.
+          timestamp=$(jq -er '.pull_request.merged_at | fromdateiso8601 | strftime("%Y%m%d-%H%M%S")' "$GITHUB_EVENT_PATH")
+          tag="version-$major-$timestamp-${MERGE_SHA:0:7}"
+          {
+            printf 'Test snapshot of `%s` after merging #%s.\n' "$GITHUB_BASE_REF" "$PR_NUMBER"
+            echo
+            echo '```swift'
+            printf '.package(url: "https://github.com/%s.git", revision: "%s")\n' "$GH_REPO" "$tag"
+            echo '```'
+          } > snapshot.md
+
+          gh release create "$tag" --target "$MERGE_SHA" --prerelease --latest=false \
+            --title "Version Snapshot $tag" --notes-file snapshot.md
+          printf '\n[View snapshot](https://github.com/%s/releases/tag/%s)\n' "$GH_REPO" "$tag" >> snapshot.md
+
+      - name: Share the snapshot on the merged PR
+        continue-on-error: true
+        run: gh pr comment "$PR_NUMBER" --body-file snapshot.md
