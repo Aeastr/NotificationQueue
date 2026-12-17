@@ -4,7 +4,7 @@ Understand how NotificationQueue selects pending reminders and resumes interrupt
 
 ## Overview
 
-- Default budget: 60 pending requests, including one coverage warning when needed. Requests belonging to other namespaces count against Apple's 64-request ceiling and are never deleted by NotificationQueue. At least one slot stays free for safe replacement while an existing warning remains scheduled.
+- The default budget allows 60 pending requests, including one coverage warning when needed. NotificationQueue uses a conservative ceiling of 64, counts requests from other namespaces and keeps one slot free while replacing a warning. It only changes requests in its own namespace.
 - Earliest reminders win, with stable ID ordering for ties. Overflow is persisted with the batch, rather than sent to iOS and discarded.
 - Updates run sequentially across suspension points. Repeating an update does not duplicate unchanged notifications.
 - Intent is atomically saved before changing pending requests. `lastSuccessfulRefill` advances only after verifying the requested notifications and removals.

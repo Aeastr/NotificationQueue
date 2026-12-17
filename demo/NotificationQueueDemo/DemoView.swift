@@ -2,6 +2,7 @@ import SwiftUI
 import NotificationQueue
 
 struct DemoView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: DemoModel
     @State private var section = QueueSection.pending
     @State private var editor: EditorDestination?
@@ -12,14 +13,14 @@ struct DemoView: View {
             List {
                 Section {
                     HStack(spacing: 12) {
-                        Image("icon")
+                        Image(colorScheme == .dark ? "icon-dark" : "icon")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 56, height: 56)
                             .accessibilityHidden(true)
                         Text("NotificationQueue").font(.title2.bold())
                     }
-                    Text("See what is pending, what is waiting, and what happened when scheduling could not finish.")
+                    Text("Schedule reminders and see which ones are waiting for a slot.")
                         .foregroundStyle(.secondary)
                     LabeledContent("Notifications", value: model.permissionLabel)
                     Button("Allow notifications") { Task { await model.requestPermission() } }
@@ -38,7 +39,7 @@ struct DemoView: View {
                     } label: { Label("Schedule a reminder", systemImage: "plus") }
                     Button("Schedule a batch of 5") { Task { await model.createBatch(count: 5) } }
                     Button("Schedule 80 to explore overflow") { Task { await model.createBatch(count: 80) } }
-                    Text("Batches begin in five minutes, with one reminder every five minutes. They schedule real local notifications.")
+                    Text("Batches send real notifications every five minutes, starting in five minutes.")
                         .font(.caption).foregroundStyle(.secondary)
                     if let batch = model.failedBatch {
                         Button("Retry batch \(batch.id)") { Task { await model.retryBatch() } }
@@ -57,14 +58,15 @@ struct DemoView: View {
                     }.pickerStyle(.menu)
                     switch section {
                     case .pending:
-                        Text("\(model.pending.count) requests currently reported by Apple, including any coverage warning.")
+                        let savedIDs = Set(model.journal.batches.values.flatMap(\.reminders).map(\.id))
+                        Text("\(model.pending.count) pending requests, including any coverage warning.")
                             .font(.caption).foregroundStyle(.secondary)
                         if model.pending.isEmpty { Text("No pending requests.") }
                         ForEach(model.pending, id: \.id) { reminder in
-                            reminderRow(reminder, editable: model.reminders.contains { $0.id == reminder.id })
+                            reminderRow(reminder, editable: savedIDs.contains(reminder.id))
                         }
                     case .waiting:
-                        Text("Saved future reminders absent from the pending snapshot. Check diagnostics for capacity or scheduling errors.")
+                        Text("These reminders are saved locally. Check Diagnostics to see why they’re waiting.")
                             .font(.caption).foregroundStyle(.secondary)
                         if model.waiting.isEmpty { Text("Nothing waiting.") }
                         ForEach(model.waiting, id: \.id) { reminderRow($0, editable: true) }
@@ -84,7 +86,7 @@ struct DemoView: View {
                             }
                         }
                     case .diagnostics:
-                        Text("Retained evidence, not delivery receipts. Missed deadlines are detected on the next refresh.")
+                        Text("Refresh the queue to check for reminders whose time has passed.")
                             .font(.caption).foregroundStyle(.secondary)
                         if model.diagnostics.isEmpty { Text("No diagnostics yet.") }
                         ForEach(model.diagnostics, id: \.reminderID) { diagnostic in
@@ -114,9 +116,9 @@ struct DemoView: View {
                         LabeledContent("Pending snapshot", value: date.formatted())
                     }
                     if model.journal.needsReconciliation {
-                        Label("Saved work needs reconciliation", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Refresh to apply saved changes", systemImage: "arrow.triangle.2.circlepath")
                     }
-                    Text("This demo refills when opened or when you tap Refresh. It does not register background refresh tasks. Pending notifications are delivered by the system; delivery does not run the coordinator.")
+                    Text("The queue refills when you open the demo or tap Refresh and refill.")
                         .font(.caption).foregroundStyle(.secondary)
                     Button("Cancel all demo reminders", role: .destructive) { confirmClear = true }
                 }
@@ -152,7 +154,7 @@ struct DemoView: View {
     private func stateLabel(_ state: ReminderSchedulingState) -> String {
         switch state {
         case .awaitingScheduling: return "Awaiting scheduling"
-        case .deferred: return "Waiting for capacity"
+        case .deferred: return "Waiting to schedule"
         case .scheduled: return "Verified as pending"
         case .elapsed: return "Reminder time passed"
         }
@@ -160,16 +162,17 @@ struct DemoView: View {
     private func reasonLabel(_ reason: ReminderDiagnosticReason) -> String {
         switch reason {
         case .capacity: return "No available slot in the queue budget."
+        case .paused: return "Scheduling is paused on this device."
         case .submissionFailed: return "The system rejected submission."
         case .schedulingUnconfirmed: return "Scheduling did not finish verification."
-        case .noVerifiedRefillBeforeDeadline: return "No verified refill before the deadline; the cause is unknown."
-        case .deliveryUnknown: return "Previously scheduled; delivery is unknown."
+        case .noVerifiedRefillBeforeDeadline: return "The reminder expired while waiting for a slot."
+        case .deliveryUnknown: return "Previously scheduled. Delivery unknown."
         }
     }
     private func warningLabel(_ warning: ReminderWarningStatus) -> String {
         switch warning {
         case .scheduled: return "Scheduled"
-        case .elapsed: return "Time passed; delivery unknown"
+        case .elapsed: return "Time passed. Delivery unknown."
         case .notNeeded: return "Not needed"
         case .disabled: return "Disabled"
         case .alreadyAttempted: return "Already attempted this coverage period"

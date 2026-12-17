@@ -19,7 +19,8 @@ final class DemoModel: ObservableObject {
     private let storage: FileReminderJournal
     private let notificationStore: AppleReminderStore
     private let delegate = ForegroundNotifications()
-    let warningID = "__coverage"
+    let warningID: String
+    private let individualBatchID = "__notificationqueue.individual"
 
     init() {
         let namespace = "notificationqueue.demo"
@@ -28,8 +29,9 @@ final class DemoModel: ObservableObject {
             .appendingPathComponent("journal.json")
         storage = FileReminderJournal(url: url)
         notificationStore = AppleReminderStore(namespace: namespace)
-        coordinator = NotificationCoordinator(notifications: notificationStore, journal: storage,
-            policy: ReminderPolicy(appName: "NotificationQueue Demo", namespace: namespace))
+        let policy = ReminderPolicy(appName: "NotificationQueue Demo", namespace: namespace)
+        warningID = policy.warningID
+        coordinator = NotificationCoordinator(notifications: notificationStore, journal: storage, policy: policy)
         UNUserNotificationCenter.current().delegate = delegate
     }
 
@@ -37,7 +39,7 @@ final class DemoModel: ObservableObject {
         journal.batches.values.flatMap(\.reminders).sorted { $0.date < $1.date }
     }
     var batches: [ReminderBatch] {
-        journal.batches.values.filter { $0.id != "__notificationqueue.individual" }.sorted { $0.id < $1.id }
+        journal.batches.values.filter { $0.id != individualBatchID }.sorted { $0.id < $1.id }
     }
     var diagnostics: [ReminderDiagnostic] {
         (journal.reminderDiagnostics ?? [:]).values.sorted { $0.observedAt > $1.observedAt }
@@ -68,7 +70,7 @@ final class DemoModel: ObservableObject {
     func refresh() async {
         await perform {
             self.journal = try await self.coordinator.refresh()
-            self.message = "Queue refreshed. Pending requests are verified; delivery is not guaranteed."
+            self.message = "Queue refreshed. Check Pending to see what’s scheduled."
         }
     }
 
@@ -131,7 +133,7 @@ final class DemoModel: ObservableObject {
                     LocalReminder(id: $0.id, date: $0.date, title: "Updated: \($0.title)", body: $0.body)
                 }
             self.journal = try await self.coordinator.replaceBatch(batch.id, with: reminders)
-            self.message = "Batch replaced with \(reminders.count) future reminders; omitted reminders cancelled."
+            self.message = "Batch replaced with \(reminders.count) future reminders. The rest were cancelled."
         }
     }
 
@@ -146,14 +148,14 @@ final class DemoModel: ObservableObject {
         await perform {
             // Only remove this demo's saved reminders, never another namespace's requests.
             let saved = try self.storage.load()
-            for reminder in saved.batches["__notificationqueue.individual"]?.reminders ?? [] {
+            for reminder in saved.batches[self.individualBatchID]?.reminders ?? [] {
                 // Earlier cancellations can prune elapsed siblings; do not try to remove them twice.
                 let current = try self.storage.load()
-                if current.batches["__notificationqueue.individual"]?.reminders.contains(where: { $0.id == reminder.id }) == true {
+                if current.batches[self.individualBatchID]?.reminders.contains(where: { $0.id == reminder.id }) == true {
                     self.journal = try await self.coordinator.removeReminder(reminder.id)
                 }
             }
-            let batchIDs = saved.batches.keys.filter { $0 != "__notificationqueue.individual" }
+            let batchIDs = saved.batches.keys.filter { $0 != self.individualBatchID }
             self.journal = try await self.coordinator.update(removing: batchIDs)
             self.failedBatch = nil
             self.message = "All demo reminders cancelled. Retained diagnostics remain visible."
@@ -171,12 +173,12 @@ final class DemoModel: ObservableObject {
         catch { errors.append(error.localizedDescription) }
         // Keep reading after an operation error so partially saved work is visible.
         do { journal = try storage.load() }
-        catch { errors.append("Saved queue could not be read: \(error.localizedDescription)") }
+        catch { errors.append("Couldn’t read the saved queue. \(error.localizedDescription)") }
         do {
             pending = try await notificationStore.pending().sorted { $0.date < $1.date }
             snapshotDate = Date()
         } catch {
-            errors.append("Pending requests could not be read; the displayed snapshot may be stale: \(error.localizedDescription)")
+            errors.append("Couldn’t update Pending. The list may be out of date. \(error.localizedDescription)")
         }
         authorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         if !errors.isEmpty { errorMessage = errors.joined(separator: "\n\n") }

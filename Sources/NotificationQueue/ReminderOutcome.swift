@@ -4,7 +4,7 @@ import Foundation
 public struct ReminderOutcome: Codable, Sendable {
     /// Ordinary reminders verified as pending, excluding the coverage warning.
     public let scheduledReminderIDs: [String]
-    /// Future reminders saved to disk but waiting for available notification slots.
+    /// Future reminders waiting for available notification slots or for scheduling to resume.
     public let deferredReminderIDs: [String]
     /// Saved requests whose time elapsed. This does not establish whether they were delivered.
     public let elapsedReminderIDs: [String]
@@ -54,6 +54,8 @@ public enum ReminderSchedulingState: String, Codable, Sendable {
 public enum ReminderDiagnosticReason: String, Codable, Sendable {
     /// Other pending requests or the configured budget left this reminder in overflow.
     case capacity
+    /// The app deliberately paused scheduling on this installation.
+    case paused
     /// The notification store explicitly rejected submission; inspect `detail`.
     case submissionFailed
     /// Submission may have happened, but verification did not complete.
