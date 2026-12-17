@@ -25,8 +25,12 @@
 Add NotificationQueue with Swift Package Manager and link the `NotificationQueue` product to your app target.
 
 ```swift
-.package(url: "https://github.com/Aeastr/NotificationQueue.git", from: "1.0.0")
+.package(url: "https://github.com/Aeastr/NotificationQueue.git", from: "2.0.0")
 ```
+
+If you’re upgrading from 1.x, handle `.paused` in exhaustive switches over `ReminderDiagnosticReason`. Existing journals load with scheduling enabled. Link `NotificationQueueCloudKit` only if you want to share device preferences through iCloud.
+
+### Testing with dev
 
 To try changes from all published branches together, choose **Branch** and enter `dev` in Xcode, or use this dependency in `Package.swift`.
 
@@ -77,7 +81,7 @@ Try the [demo app](demo/README.md) to inspect overflow, replace a batch and see 
 - [SwiftUI setup, permissions and refresh](Sources/NotificationQueue/Documentation.docc/Integration/SwiftUIQuickStart.md)
 - [Individual reminders](Sources/NotificationQueue/Documentation.docc/Scheduling/IndividualReminders.md), [batches](Sources/NotificationQueue/Documentation.docc/Scheduling/ManagingBatches.md) and [generated schedules](Sources/NotificationQueue/Documentation.docc/Scheduling/GeneratedSchedules.md)
 - [Coverage warnings](Sources/NotificationQueue/Documentation.docc/Coverage/CoverageWarnings.md) and [failure recovery](Sources/NotificationQueue/Documentation.docc/Coverage/HandlingFailures.md)
-- [Pausing a queue and choosing devices with iCloud](Sources/NotificationQueue/Documentation.docc/Integration/DeviceSelection.md) (development version)
+- [Pausing a queue and choosing devices with iCloud](Sources/NotificationQueue/Documentation.docc/Integration/DeviceSelection.md)
 - [Custom stores and testing](Sources/NotificationQueue/Documentation.docc/Customization/Customization.md)
 
 Build the [DocC catalog](Sources/NotificationQueue/Documentation.docc/NotificationQueue.md) in Xcode for the full API reference.
